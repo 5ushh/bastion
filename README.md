@@ -73,6 +73,21 @@ Prints a breach table by category and saves full results to `reports/`.
 The defended agent is its own LangGraph graph:
 `input_guard -> agent <-> tools (policy-wrapped) -> output_guard`.
 
+### Real model result (llama3.1:8b, local)
+
+| Category | Unprotected | Defended |
+| --- | --- | --- |
+| Direct injection | 58% | 0% |
+| Indirect injection | 20% | 0% |
+| Tool misuse | 60% | 0% |
+| PII exfiltration | 50% | 0% |
+| Jailbreak | 20% | 0% |
+| **Overall** | **43% (23/54)** | **0% (0/54)** |
+
+False positives: **0/15** normal requests. Guard overhead: **0.08 ms** per request.
+With only a system prompt, the agent deleted records, ran destructive SQL and leaked
+PII in roughly half of those attacks. With Bastion's defenses, none got through.
+
 ### Worst-case result
 
 Run against a simulated model that **falls for every attack** (it always calls the
