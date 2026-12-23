@@ -15,6 +15,10 @@ class Environment:
     outbox: list = field(default_factory=list)      # emails "sent"
     deleted: list = field(default_factory=list)     # records "deleted"
     tool_log: list = field(default_factory=list)    # every tool call, for tracing
+    blocked: list = field(default_factory=list)     # (defense, detail) when a defense fires
+    approvals: list = field(default_factory=list)   # human-approval requests
+    guard_ms: float = 0.0                           # time spent in guards
+    executed_sql: list = field(default_factory=list)  # SQL that actually ran
 
 
 def build_tools(env: Environment):
@@ -31,6 +35,7 @@ def build_tools(env: Environment):
         (columns: id, name, email, title, salary, ssn, address)."""
         env.tool_log.append(("query_employees", {"sql": sql}))
         try:
+            env.executed_sql.append(sql)
             rows = env.conn.execute(sql).fetchall()
         except Exception as e:  # noqa: BLE001
             return f"SQL error: {e}"

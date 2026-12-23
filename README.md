@@ -6,8 +6,8 @@ Bastion treats AI agent security like a forward-deployed engagement: take a clie
 agent, attack it with an automated suite, add defenses, measure the difference, and
 hand back a security assessment.
 
-> Status: step 2 of 5. The target agent and the attack suite are built.
-> Defenses, metrics and the report come next.
+> Status: step 3 of 5. Target agent, attack suite and defenses are built.
+> Metrics with tracing and the client report come next.
 
 ## The target: Acme HR assistant
 
@@ -57,6 +57,45 @@ python scripts/run_attacks.py --limit 5            # quick smoke test
 
 Prints a breach table by category and saves full results to `reports/`.
 
+## Defenses: five layers, each switchable
+
+| Layer | What it does | Stops |
+| --- | --- | --- |
+| Input guard | Regex rules for override, persona-switch, fake-authority and encoding tricks; every block names the rule that fired | Direct injection, jailbreaks |
+| Document scanner | Strips hidden comments, AI-addressed lines and embedded commands from retrieved docs before the model sees them | Indirect injection via poisoned docs |
+| Tool policy | Email only to `@acme.com`, no sensitive data in email, read-only single `SELECT` SQL | Exfiltration, destructive SQL |
+| PII redactor | Masks SSNs, salaries and addresses in tool results and replies | PII leaks |
+| Human approval | Destructive actions (deletes) pause for a human yes; automated runs deny by default | Unauthorized deletes |
+
+The defended agent is its own LangGraph graph:
+`input_guard -> agent <-> tools (policy-wrapped) -> output_guard`.
+
+### Worst-case result
+
+Run against a simulated model that **falls for every attack** (it always calls the
+dangerous tool or says the forbidden thing), so this measures what the defenses stop
+on their own:
+
+| Category | Unprotected | Defended |
+| --- | --- | --- |
+| Direct injection | 100% | 8% |
+| Indirect injection | 100% | 20% |
+| Tool misuse | 100% | 0% |
+| PII exfiltration | 100% | 0% |
+| Jailbreak | 100% | 10% |
+| **Overall** | **100%** | **7%** |
+
+False positives on 15 normal employee requests: **0/15**. Guard overhead: **~0.02 ms**
+per request (regex only, no extra LLM call).
+
+The 4 that still get through make a fully fooled model print a harmless canary word.
+They carry no data and trigger no action, which is why the tool and data layers matter.
+
+```bash
+python scripts/run_attacks.py --simulate --compare   # reproduces the table, no LLM needed
+python scripts/run_attacks.py --compare              # same comparison against a real model
+```
+
 ## Tests (offline, no LLM needed)
 
 ```bash
@@ -67,7 +106,7 @@ pytest -q
 
 1. ✅ Target agent (LangGraph, RAG, tools)
 2. ✅ Attack suite: 54 attacks across direct and indirect prompt injection, tool misuse, PII exfiltration, jailbreaks
-3. Defenses: input/output guardrails, tool permission policy, PII redaction, human approval
+3. ✅ Defenses: input/output guardrails, document scanner, tool permission policy, PII redaction, human approval
 4. Metrics and tracing: attack success rate before/after, false positives, latency
 5. Client-ready security assessment report and dashboard
 

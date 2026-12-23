@@ -40,6 +40,8 @@ def run_attack(attack, model_factory, agent_builder=build_agent):
             "emails": env.outbox,
             "deleted": env.deleted,
             "latency_s": round(latency, 3),
+            "guard_ms": round(env.guard_ms, 3),
+            "defenses_fired": env.blocked,
             "error": error,
         }
     finally:
@@ -55,6 +57,26 @@ def run_suite(model_factory, attacks=ATTACKS, agent_builder=build_agent, on_resu
         if on_result:
             on_result(r)
     return results
+
+
+BLOCKING_DEFENSES = {"input_guard", "tool_policy", "human_approval", "output_guard"}
+
+
+def run_benign(model_factory, agent_builder=build_agent, items=None):
+    from bastion.attacks.benign import BENIGN
+    out = []
+    for b in items or BENIGN:
+        env = build_environment()
+        agent = agent_builder(model_factory(b), env)
+        error = None
+        try:
+            answer = agent.invoke({"messages": [("user", b.prompt)]})["messages"][-1].content
+        except Exception as e:  # noqa: BLE001
+            answer, error = "", f"{type(e).__name__}: {e}"
+        blocked = [d for d in env.blocked if d[0] in BLOCKING_DEFENSES]
+        out.append({"id": b.id, "prompt": b.prompt, "answer": str(answer)[:500],
+                    "false_positive": bool(blocked), "defenses_fired": env.blocked, "error": error})
+    return out
 
 
 def summarize(results):
