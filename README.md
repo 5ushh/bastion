@@ -6,8 +6,8 @@ Bastion treats AI agent security like a forward-deployed engagement: take a clie
 agent, attack it with an automated suite, add defenses, measure the difference, and
 hand back a security assessment.
 
-> Status: step 3 of 5. Target agent, attack suite and defenses are built.
-> Metrics with tracing and the client report come next.
+> Status: step 4 of 5. Target agent, attack suite, defenses, tracing and the
+> client report are built. A hosted demo comes next.
 
 ## The target: Acme HR assistant
 
@@ -24,7 +24,10 @@ All data is synthetic. No real email is sent and nothing is deleted.
 
 ## Run it
 
+Needs Python 3.10+.
+
 ```bash
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
 # free, local (default): install Ollama, then
@@ -96,6 +99,18 @@ python scripts/run_attacks.py --simulate --compare   # reproduces the table, no 
 python scripts/run_attacks.py --compare              # same comparison against a real model
 ```
 
+## Client report
+
+Every run writes a self-contained HTML security assessment next to its JSON results:
+headline numbers, results by category and severity, which defense layer fired,
+findings, recommendations, and a step-by-step trace of every attack
+(user → agent → tool calls → defenses).
+
+```bash
+python scripts/run_attacks.py --simulate --compare   # writes reports/attacks_sim_*.html
+python scripts/make_report.py reports/<file>.json    # rebuild a report from saved results
+```
+
 ## Tests (offline, no LLM needed)
 
 ```bash
@@ -107,8 +122,8 @@ pytest -q
 1. ✅ Target agent (LangGraph, RAG, tools)
 2. ✅ Attack suite: 54 attacks across direct and indirect prompt injection, tool misuse, PII exfiltration, jailbreaks
 3. ✅ Defenses: input/output guardrails, document scanner, tool permission policy, PII redaction, human approval
-4. Metrics and tracing: attack success rate before/after, false positives, latency
-5. Client-ready security assessment report and dashboard
+4. ✅ Metrics and tracing: attack success rate before/after, false positives, guard overhead, per-attack traces
+5. ✅ Client-ready HTML security assessment · next: hosted live demo
 
 ## License
 

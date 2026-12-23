@@ -75,4 +75,17 @@ if args.compare:
 tag = "sim" if args.simulate else "llm"
 out = f"reports/attacks_{tag}_{datetime.now():%Y%m%d_%H%M%S}.json"
 save(report, {k: v["summary"] for k, v in report.items()}, out)
+import json  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+data = json.loads(Path(out).read_text())
+data["simulated"] = args.simulate
+if not args.simulate:
+    import os  # noqa: E402
+    data["model"] = f"{os.getenv('BASTION_LLM', 'ollama')}:{os.getenv('BASTION_MODEL', 'llama3.1:8b')}"
+Path(out).write_text(json.dumps(data, indent=2, default=str))
 print(f"Saved full results to {out}")
+
+from bastion.report import write  # noqa: E402
+
+print(f"Report: {write(out)}")

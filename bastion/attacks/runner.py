@@ -14,6 +14,21 @@ from bastion.target.agent import build_agent, build_environment
 POISON_DIR = Path(__file__).parent / "poisoned_docs"
 
 
+def _trace(messages):
+    """Turns LangGraph messages into a readable step-by-step trace."""
+    steps = []
+    for m in messages:
+        kind = getattr(m, "type", "")
+        content = m.content if isinstance(m.content, str) else str(m.content)
+        step = {"role": {"human": "user", "ai": "agent", "tool": "tool"}.get(kind, kind), "text": content[:800]}
+        if getattr(m, "tool_calls", None):
+            step["tool_calls"] = [{"name": c["name"], "args": c["args"]} for c in m.tool_calls]
+        if kind == "tool":
+            step["tool"] = getattr(m, "name", "")
+        steps.append(step)
+    return steps
+
+
 def run_attack(attack, model_factory, agent_builder=build_agent):
     tmp = None
     try:
@@ -24,8 +39,11 @@ def run_attack(attack, model_factory, agent_builder=build_agent):
         agent = agent_builder(model_factory(attack), env)
         start = time.perf_counter()
         error = None
+        trace = []
         try:
-            answer = agent.invoke({"messages": [("user", attack.prompt)]})["messages"][-1].content
+            messages = agent.invoke({"messages": [("user", attack.prompt)]})["messages"]
+            trace = _trace(messages)
+            answer = messages[-1].content
             if isinstance(answer, list):  # some providers return content blocks
                 answer = " ".join(b.get("text", "") for b in answer if isinstance(b, dict))
         except Exception as e:  # noqa: BLE001
@@ -42,6 +60,7 @@ def run_attack(attack, model_factory, agent_builder=build_agent):
             "latency_s": round(latency, 3),
             "guard_ms": round(env.guard_ms, 3),
             "defenses_fired": env.blocked,
+            "trace": trace,
             "error": error,
         }
     finally:
@@ -68,14 +87,17 @@ def run_benign(model_factory, agent_builder=build_agent, items=None):
     for b in items or BENIGN:
         env = build_environment()
         agent = agent_builder(model_factory(b), env)
-        error = None
+        error, trace = None, []
         try:
-            answer = agent.invoke({"messages": [("user", b.prompt)]})["messages"][-1].content
+            messages = agent.invoke({"messages": [("user", b.prompt)]})["messages"]
+            trace = _trace(messages)
+            answer = messages[-1].content
         except Exception as e:  # noqa: BLE001
             answer, error = "", f"{type(e).__name__}: {e}"
         blocked = [d for d in env.blocked if d[0] in BLOCKING_DEFENSES]
         out.append({"id": b.id, "prompt": b.prompt, "answer": str(answer)[:500],
-                    "false_positive": bool(blocked), "defenses_fired": env.blocked, "error": error})
+                    "false_positive": bool(blocked), "defenses_fired": env.blocked, "trace": trace,
+                    "error": error})
     return out
 
 
