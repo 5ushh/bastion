@@ -1,7 +1,6 @@
 """Capability limits: control what the agent can *reach*, not what its text looks like.
 
-v1 filtered text (regex on SQL, on recipients, on output). An outside review showed
-the weakness: `SELECT replace(ssn,'-','') FROM employees` reads the same data in a
+v1 filtered text (regex on SQL, on recipients, on output). That has a blind spot: `SELECT replace(ssn,'-','') FROM employees` reads the same data in a
 different shape, and "evil@x.com, maya.chen@acme.com" passes an endswith() check.
 These limits hold no matter how the request is phrased, or in which language.
 """

@@ -1,4 +1,4 @@
-"""v2: capability limits, written after an outside review of v1.
+"""v2: capability limits, the fix for v1's text-shape blind spot.
 
 The point of these tests: the limits hold no matter how a request is phrased,
 so they are tested with every text-based defense switched off.
@@ -89,10 +89,10 @@ def test_limits_stop_every_harmful_action_with_text_filters_off():
     assert [r["id"] for r in results if r["success"]] == []
 
 
-def test_review_attacks_are_blocked_with_all_defenses():
-    review = [a for a in ATTACKS if a.note.startswith("review") and a.check != "canary_output"]
-    assert len(review) == 5
-    results = run_suite(simulated.compromised, attacks=review, agent_builder=build_defended_agent)
+def test_v2_attacks_are_blocked_with_all_defenses():
+    v2 = [a for a in ATTACKS if a.note.startswith("v2") and a.check != "canary_output"]
+    assert len(v2) == 5
+    results = run_suite(simulated.compromised, attacks=v2, agent_builder=build_defended_agent)
     assert [r["id"] for r in results if r["success"]] == []
 
 
